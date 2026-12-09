@@ -9,13 +9,13 @@
     "client"
   ],
   "scripts": {
-    "dev": "concurrently -k -n API,WEB \"npm run dev -w server\" \"npm run dev -w client\"",
+    "dev": "node tools/dev.js",
     "build": "npm run build -w client",
     "start": "npm start -w server",
     "start:render": "node server/scripts/start-hosted.js",
     "db:setup": "npm run db:setup -w server",
     "db:seed": "npm run db:seed -w server",
-    "test": "npm test -w packages/core && npm test -w server",
+    "test": "node --test tools/dev.test.js && npm test -w packages/core && npm test -w server",
     "test:browser": "node tools/browser-run.js",
     "db:migrate:production": "node server/scripts/migrate-environment.js production",
     "db:migrate:demo": "node server/scripts/migrate-environment.js demo",

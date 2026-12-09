@@ -19,6 +19,8 @@ npm.cmd run dev
 
 Open **http://localhost:5173**. Keep that terminal running. Stop with Ctrl+C.
 
+Running `npm.cmd run dev` again reuses an already running showroom frontend and API. If just one is running, it starts the missing part. Stop the original server terminal with Ctrl+C when you want to close it. If another app occupies a required port, startup reports that conflict without stopping the other app.
+
 The locally prepared demo accounts are `owner` / `Owner-demo-2026!` and `staff` / `Staff-demo-2026!`. These are development credentials stored only in the ignored local `.env`; change passwords before using real shop data. A fresh installation uses the passwords **you choose** in `.env`.
 
 For the installable/offline version, use the production build:
