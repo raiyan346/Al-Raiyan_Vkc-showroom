@@ -23,8 +23,8 @@ export function encodeCost(amount, cipher = DEFAULT_CIPHER) {
 }
 export function decodeCost(code, cipher = DEFAULT_CIPHER) {
   validateCipher(cipher);
-  if (typeof code !== 'string' || !code.length) throw new Error('Enter a cost code.');
-  const result = [...code.toUpperCase()].map(c => {
+  if (typeof code !== 'string' || !code.trim().length) throw new Error('Enter a cost code.');
+  const result = [...code.trim().toUpperCase()].map(c => {
     if (c === '.') return '.';
     const digit = cipher.indexOf(c);
     if (digit < 0) throw new Error('Unknown letter in cost code.');

@@ -11,8 +11,8 @@ Base URL `/api`, on the current environment's origin only. Authentication uses a
 | POST | `/auth/logout` | CSRF | Revoke the current server session |
 | GET | `/auth/me` | Both | Current account identity |
 | POST | `/auth/password` | Private shop | `{current,password}`; revoke existing sessions |
-| GET/PUT | `/settings` | Read both; write Owner | Shop name/address/phone, low-stock threshold, cipher (Owner only) |
-| POST | `/cost-code/decode` | Owner | `{code}` → rupee `{amount}` |
+| GET/PUT | `/settings` | Read both; write Owner | Shop name/address/phone, low-stock threshold. Owner GET includes permanent `cipher` and `cipherLocked: true`. PUT cannot change the cipher (409); unchanged cipher accepted for older clients. |
+| POST | `/cost-code/decode` | Owner | `{code}` → rupee `{amount}` using the stored shop mapping. Trims surrounding spaces, accepts lowercase, rejects empty/invalid codes. |
 | GET/POST | `/users` | Owner | List/create `{name,username,password,role}` |
 | PATCH | `/users/:id` | Private Owner | `{active}`; disables existing sessions |
 | GET/POST | `/products` | Both | List/create variants |

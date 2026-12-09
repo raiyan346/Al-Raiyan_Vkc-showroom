@@ -11,6 +11,13 @@ test('cipher and money reject ambiguity and invalid inputs',()=>{
   for(const value of [-1,'1.005','NaN','1e3']) assert.throws(()=>toPaise(value));
   assert.throws(()=>decodeCost('K')); assert.equal(toPaise('1.01'),101);
 });
+test('cost decoding trims edges, accepts lowercase, preserves zero and rejects malformed amounts',()=>{
+ const cipher='QWERTYUIOP';
+ assert.equal(decodeCost('  rqq\n',cipher),300);
+ assert.equal(decodeCost('we.tq',cipher),12.40);
+ assert.equal(decodeCost(' q ',cipher),0);
+ for(const code of ['', '   ', null, 300, 'Z', 'R QQ', 'W..Q', '.W', 'W.', 'W.QQQ', 'PPPPPPPPP'])assert.throws(()=>decodeCost(code,cipher));
+});
 test('negotiated prices and overall discount determine real profit',()=>{
   const b=calculateBill([{quantity:2,unitPrice:45000,unitCost:30000},{quantity:1,unitPrice:20000,unitCost:25000}],10000);
   assert.equal(b.total,100000); assert.equal(b.cost,85000); assert.equal(b.profit,15000);

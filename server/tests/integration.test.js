@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import request from 'supertest';
 import bcrypt from 'bcryptjs';
+import {encodeCost} from '@alraiyan/core';
 const serverDir=fileURLToPath(new URL('../',import.meta.url));
 const testRoot=path.join(serverDir,'prisma');
 const dir=mkdtempSync(path.join(testRoot,'alraiyan-test-'));
@@ -79,7 +80,7 @@ test('credit collections and returns adjust balance, stock and refunds without d
  assert.equal((await db.saleItem.findUnique({where:{id:line.id}})).returned,1);
  const excessive=await request(app).post(`/api/sales/${id}/returns`).set(auth(ownerToken)).send({...ret,id:randomUUID(),items:[{saleItemId:line.id,quantity:2}]});assert.equal(excessive.status,400);
 });
-test('staff can manage products and stock without reading or altering costs; owner labels use edited cipher',async()=>{
+test('staff can manage products and stock without reading or altering costs; owner labels use stored cipher',async()=>{
  const p=await request(app).post('/api/products').set(auth(staffToken)).send({name:'New product',brand:'VKC',category:'Sandals',size:'9',color:'Brown',mrp:50000,purchasePrice:1,quantity:1});assert.equal(p.status,201);assert.equal(p.body.purchasePrice,undefined);
  const stored=await db.product.findUnique({where:{id:p.body.id}});assert.equal(stored.purchasePrice,0);assert.equal(stored.costKnown,false);
  const stock=await request(app).post('/api/stock/in').set(auth(staffToken)).send({reference:'Supplier stock',items:[{productId:product.id,quantity:3,unitCost:1}]});assert.equal(stock.status,201);
@@ -201,6 +202,30 @@ test('backup restores all records atomically into an empty database and refuses 
  const first=restore();assert.equal(first.status,0,first.stderr);
  const {PrismaClient}=await import('@prisma/client');const restored=new PrismaClient({datasources:{db:{url:env.DATABASE_URL}}});
  try{assert.equal(await restored.sale.count(),snapshot.sale.length);assert.equal(await restored.return.count(),snapshot.return.length);assert.equal(await restored.payment.count(),snapshot.payment.length);const second=restore();assert.equal(second.status,1);assert.match(second.stderr,/empty database/);assert.equal(await restored.sale.count(),snapshot.sale.length);}finally{await restored.$disconnect();}
+});
+
+test('shop cipher is permanent, normal settings still save and decoding stays Owner-only',async()=>{
+ const settings=(await request(app).get('/api/settings').set(auth(ownerToken))).body;
+ assert.equal(settings.cipherLocked,true);
+ const {shopName,address,phone,lowStock,sizeSystems}=settings,details={shopName,address,phone,lowStock,sizeSystems};
+ const alternate=settings.cipher==='QWERTYUIOP'?'POIUYTREWQ':'QWERTYUIOP';
+ const rejected=await request(app).put('/api/settings').set(auth(ownerToken)).send({...details,shopName:'Must not be saved',cipher:alternate});
+ assert.equal(rejected.status,409);assert.match(rejected.body.error,/permanent/);
+ let stored=await db.setting.findUniqueOrThrow({where:{id:'shop'}});assert.equal(stored.cipher,settings.cipher);assert.equal(stored.shopName,shopName);
+ for(const body of [details,{...details,cipher:settings.cipher}]){
+  const saved=await request(app).put('/api/settings').set(auth(ownerToken)).send(body);
+  assert.equal(saved.status,200,JSON.stringify(saved.body));assert.equal(saved.body.cipher,settings.cipher);assert.equal(saved.body.cipherLocked,true);
+ }
+ assert.equal((await request(app).put('/api/settings').set(auth(staffToken)).send(details)).status,403);
+ for(const amount of [0,300,1250,12.5,9.01]){
+  const code='  '+encodeCost(amount,settings.cipher).toLowerCase()+'\n';
+  const result=await request(app).post('/api/cost-code/decode').set(auth(ownerToken)).send({code});
+  assert.equal(result.status,200,JSON.stringify(result.body));assert.equal(result.body.amount,amount);
+ }
+ for(const code of ['','   ','???','A..A',null,12,'A'.repeat(101)])assert.equal((await request(app).post('/api/cost-code/decode').set(auth(ownerToken)).send({code})).status,400);
+ assert.equal((await request(app).post('/api/cost-code/decode').set(auth(staffToken)).send({code:'EXAMPLE'})).status,403);
+ const anonymous=request.agent(app),access=await anonymous.get('/api/auth/session');
+ assert.equal((await anonymous.post('/api/cost-code/decode').set({'X-CSRF-Token':access.body.csrfToken,Origin:'http://localhost:5173'}).send({code:'EXAMPLE'})).status,401);
 });
 
 test('cookie sessions reject bearer tokens and CSRF, expire, and are revoked by logout',async()=>{

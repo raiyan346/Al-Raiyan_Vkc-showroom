@@ -33,9 +33,15 @@ app.get('/api/health',route(async(req,res)=>{await db.$queryRaw`SELECT 1`;res.js
 installAuthentication(app,route);
 app.get('/api/auth/me',(req,res)=>res.json({id:req.user.id,name:req.user.name,role:req.user.role}));
 app.post('/api/auth/password',route(async(req,res)=>{const data=z.object({current:z.string(),password:z.string().min(10).max(200)}).parse(req.body);if(!await bcrypt.compare(data.current,req.user.passwordHash))throw new Error('Current password is incorrect.');await db.user.update({where:{id:req.user.id},data:{passwordHash:await bcrypt.hash(data.password,12),tokenVersion:{increment:1}}});res.json({ok:true});}));
-app.get('/api/settings',route(async(req,res)=>{const {cipher,...s}=await db.setting.findUniqueOrThrow({where:{id:'shop'}});res.json(req.user.role==='OWNER'?{...s,cipher}:s);}));
-app.put('/api/settings',owner,route(async(req,res)=>{const data=z.object({shopName:text,address:z.string().max(500),phone:z.string().max(20),cipher:z.string().refine(s=>{try{validateCipher(s);return true;}catch{return false;}},'Use ten unique uppercase letters.'),lowStock:z.number().int().min(0).max(1000),sizeSystems:z.string().trim().min(1).max(500).optional()}).parse(req.body);res.json(await db.setting.update({where:{id:'shop'},data}));}));
-app.post('/api/cost-code/decode',owner,route(async(req,res)=>{const s=await db.setting.findUniqueOrThrow({where:{id:'shop'}});res.json({amount:decodeCost(z.string().parse(req.body.code),s.cipher)});}));
+app.get('/api/settings',route(async(req,res)=>{const {cipher,...s}=await db.setting.findUniqueOrThrow({where:{id:'shop'}});res.json(req.user.role==='OWNER'?{...s,cipher,cipherLocked:true}:s);}));
+app.put('/api/settings',owner,route(async(req,res)=>{
+ const {cipher,...data}=z.object({shopName:text,address:z.string().max(500),phone:z.string().max(20),cipher:z.string().refine(s=>{try{validateCipher(s);return true;}catch{return false;}},'Use ten unique uppercase letters.').optional(),lowStock:z.number().int().min(0).max(1000),sizeSystems:z.string().trim().min(1).max(500).optional()}).parse(req.body);
+ const current=await db.setting.findUniqueOrThrow({where:{id:'shop'}});
+ if(cipher!==undefined&&cipher!==current.cipher)return res.status(409).json({error:'The shop cost cipher is permanent and cannot be changed.'});
+ // Older clients may send the same cipher; it is never part of an update.
+ res.json({...await db.setting.update({where:{id:'shop'},data}),cipherLocked:true});
+}));
+app.post('/api/cost-code/decode',owner,route(async(req,res)=>{const s=await db.setting.findUniqueOrThrow({where:{id:'shop'}});res.json({amount:decodeCost(z.string().trim().min(1,'Enter a cost code.').max(100).parse(req.body.code),s.cipher)});}));
 app.get('/api/users',owner,route(async(req,res)=>res.json(await db.user.findMany({select:{id:true,name:true,username:true,role:true,active:true}}))));
 app.post('/api/users',owner,route(async(req,res)=>{const d=z.object({name:text,username:z.string().regex(/^[a-zA-Z0-9_-]{3,40}$/),password:z.string().min(10).max(200),role:z.enum(['OWNER','STAFF'])}).parse(req.body);const {password,...data}=d;const u=await db.user.create({data:{...data,passwordHash:await bcrypt.hash(password,12)}});res.status(201).json({id:u.id});}));
 app.patch('/api/users/:id',owner,route(async(req,res)=>{const d=z.object({active:z.boolean()}).parse(req.body);if(req.params.id===req.user.id)throw new Error('You cannot disable your own account.');res.json(await db.user.update({where:{id:req.params.id},data:{active:d.active,tokenVersion:{increment:1}},select:{id:true,active:true}}));}));
