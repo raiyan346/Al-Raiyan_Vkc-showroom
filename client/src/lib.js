@@ -18,6 +18,14 @@ export async function api(path,options={}){
  const data=await response.json();if(data.csrfToken)csrfToken=data.csrfToken;if(typeof data.demoMode==='boolean')isDemo=data.demoMode;return data;
 }
 export const post=(path,body)=>api(path,{method:'POST',body:JSON.stringify(body)});
+let openingSession=null;
+export function openSession(options={}){
+ if(!openingSession)openingSession=(async()=>{
+  const access=await api('/auth/session',options);
+  return !access.authenticated&&access.demoMode?post('/auth/demo',{}):access;
+ })().finally(()=>{openingSession=null;});
+ return openingSession;
+}
 export const key=id=>`pos:${id}`;
 export async function readStore(id){const initial={products:[],customers:[],settings:{shopName:'Al-Raiyan VKC Show Room',address:'Tamil Nadu, India',phone:''},pending:[],receipts:[],held:[],draft:[]};if(!isDemo)return(await get(key(id)))||initial;let safe;await update(key(id),state=>safe=withoutDemoSecrets(state||initial));return safe;}
 export async function mutateStore(id,fn){let result;await update(key(id),state=>{result=fn(state||{products:[],customers:[],settings:{},pending:[],receipts:[],held:[],draft:[]});return result=isDemo?withoutDemoSecrets(result):result;});return result;}

@@ -5,9 +5,11 @@ Both Render services use this repository's `main` branch and the same applicatio
 | Environment | Website | Database | Access |
 | --- | --- | --- | --- |
 | Production | https://al-raiyan-vkc-showroom.onrender.com | Production Neon project / `vkc_mart` | Private Owner login |
-| Demo | https://vkc-showroom-demo.onrender.com | Independent demo Neon project / `vkc_demo` | Explore Demo visitor account |
+| Demo | https://vkc-showroom-demo.onrender.com | Independent demo Neon project / `vkc_demo` | Automatic visitor session, no credentials |
 
 Use only the demo link on portfolios, resumes and GitHub project showcases. The production link is for the shop's trusted devices.
+
+Opening the demo creates a server-backed visitor session automatically after the server identifies the site as a demo. Reloads reuse that session, and an expired demo session renews during sync. Production and local development still require their own login. The Explore Demo button remains available after an intentional demo sign-out.
 
 ## Server configuration
 

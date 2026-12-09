@@ -1,6 +1,6 @@
 import React,{useState,useEffect,useCallback,createContext,useContext} from 'react';
 import {Home,Receipt,Package,BarChart3,Wallet,Settings,Users,LogOut,Moon,Sun,Wifi,WifiOff,RefreshCw,Menu,X,Plus,CheckCircle2,ArrowRight,Download,ShoppingBag,AlertTriangle} from 'lucide-react';
-import {api,post,session,readStore,cachedRefresh,syncBills,availableProducts,money,today,clearPrivateCache,saveProfile,clearProfile} from './lib.js';
+import {api,post,openSession,session,readStore,cachedRefresh,syncBills,availableProducts,money,today,clearPrivateCache,saveProfile,clearProfile} from './lib.js';
 import {Button,Field,Notice,PageTitle} from './ui.jsx';
 import {Billing,ReceiptView,BillHistory} from './Billing.jsx';
 import {Stock,Suppliers} from './Inventory.jsx';
@@ -15,7 +15,7 @@ export default function App(){
  const t=(ta,en)=>lang==='ta'?ta:en;const owner=!auth?.demoMode&&auth?.user.role==='OWNER';
  useEffect(()=>{
   let active=true;setStarting(true);setStartupError('');
-  api('/auth/session',{timeoutMs:session()?10000:60000}).then(access=>{
+  openSession({timeoutMs:session()?10000:60000}).then(access=>{
    if(!active)return;
    setSiteDemo(access.demoMode);
    if(access.authenticated){saveProfile(access);setAuth(access);}else{clearProfile();setAuth(null);}
@@ -29,7 +29,7 @@ export default function App(){
   return()=>{clearTimeout(timer);window.removeEventListener('online',retry);};
  },[startupError]);
  const refresh=useCallback(async()=>{if(!auth)return;try{const s=await cachedRefresh(auth.user.id);setState(s);return s;}catch(e){setError(e.message);throw e;}},[auth]);
- const sync=useCallback(async()=>{if(!auth)return;setSyncing(true);try{const access=await api('/auth/session');if(!access.authenticated)throw Object.assign(new Error('Your session expired. Please sign in again.'),{status:401});const s=await syncBills(auth.user.id);setState(s);setOnline(navigator.onLine);}catch(e){setError(e.message);if(e.status===0||e.status>=500)setOnline(false);if(e.status===401){clearProfile();setAuth(null);}}finally{setSyncing(false);}},[auth]);
+ const sync=useCallback(async()=>{if(!auth)return;setSyncing(true);try{const access=await openSession();if(!access.authenticated)throw Object.assign(new Error('Your session expired. Please sign in again.'),{status:401});saveProfile(access);const s=await syncBills(auth.user.id);setState(s);setOnline(navigator.onLine);}catch(e){setError(e.message);if(e.status===0||e.status>=500)setOnline(false);if(e.status===401){clearProfile();setAuth(null);}}finally{setSyncing(false);}},[auth]);
  useEffect(()=>{if(!auth){setState(null);return;}let active=true;readStore(auth.user.id).then(s=>active&&s.lastSync&&setState(s));sync();return()=>{active=false;};},[auth]);
  useEffect(()=>{const on=()=>{setOnline(true);sync();},off=()=>setOnline(false);window.addEventListener('online',on);window.addEventListener('offline',off);const timer=setInterval(()=>{if(navigator.onLine)sync();},60000);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',off);clearInterval(timer);};},[sync]);
  useEffect(()=>{localStorage.setItem('pos-lang',lang);document.documentElement.lang=lang==='ta'?'ta':'en';},[lang]);
