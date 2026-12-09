@@ -15,15 +15,21 @@ export default function App(){
  const t=(ta,en)=>lang==='ta'?ta:en;const owner=!auth?.demoMode&&auth?.user.role==='OWNER';
  useEffect(()=>{
   let active=true;setStarting(true);setStartupError('');
-  api('/auth/session').then(access=>{
+  api('/auth/session',{timeoutMs:session()?10000:60000}).then(access=>{
    if(!active)return;
    setSiteDemo(access.demoMode);
    if(access.authenticated){saveProfile(access);setAuth(access);}else{clearProfile();setAuth(null);}
-  }).catch(e=>{if(!active)return;const cached=session();if(!navigator.onLine&&cached){setAuth(cached);setSiteDemo(cached.demoMode);}else setStartupError(e.message);}).finally(()=>{if(active)setStarting(false);});
+  }).catch(e=>{if(!active)return;const cached=session();if(cached&&(e.status===0||e.status>=500)){setAuth(cached);setSiteDemo(cached.demoMode);setOnline(false);}else setStartupError(e.message);}).finally(()=>{if(active)setStarting(false);});
   return()=>{active=false;};
  },[startupAttempt]);
+ useEffect(()=>{
+  if(!startupError)return;
+  const retry=()=>setStartupAttempt(n=>n+1),timer=setTimeout(retry,10000);
+  window.addEventListener('online',retry);
+  return()=>{clearTimeout(timer);window.removeEventListener('online',retry);};
+ },[startupError]);
  const refresh=useCallback(async()=>{if(!auth)return;try{const s=await cachedRefresh(auth.user.id);setState(s);return s;}catch(e){setError(e.message);throw e;}},[auth]);
- const sync=useCallback(async()=>{if(!auth)return;setSyncing(true);try{const access=await api('/auth/session');if(!access.authenticated)throw Object.assign(new Error('Your session expired. Please sign in again.'),{status:401});const s=await syncBills(auth.user.id);setState(s);}catch(e){setError(e.message);if(e.status===401){clearProfile();setAuth(null);}}finally{setSyncing(false);}},[auth]);
+ const sync=useCallback(async()=>{if(!auth)return;setSyncing(true);try{const access=await api('/auth/session');if(!access.authenticated)throw Object.assign(new Error('Your session expired. Please sign in again.'),{status:401});const s=await syncBills(auth.user.id);setState(s);setOnline(navigator.onLine);}catch(e){setError(e.message);if(e.status===0||e.status>=500)setOnline(false);if(e.status===401){clearProfile();setAuth(null);}}finally{setSyncing(false);}},[auth]);
  useEffect(()=>{if(!auth){setState(null);return;}let active=true;readStore(auth.user.id).then(s=>active&&s.lastSync&&setState(s));sync();return()=>{active=false;};},[auth]);
  useEffect(()=>{const on=()=>{setOnline(true);sync();},off=()=>setOnline(false);window.addEventListener('online',on);window.addEventListener('offline',off);const timer=setInterval(()=>{if(navigator.onLine)sync();},60000);return()=>{window.removeEventListener('online',on);window.removeEventListener('offline',off);clearInterval(timer);};},[sync]);
  useEffect(()=>{localStorage.setItem('pos-lang',lang);document.documentElement.lang=lang==='ta'?'ta':'en';},[lang]);

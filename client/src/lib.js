@@ -11,7 +11,8 @@ export function saveProfile(value){localStorage.setItem('pos-profile',JSON.strin
 export function clearProfile(){localStorage.removeItem('pos-profile');}
 export class ApiError extends Error{constructor(message,status){super(message);this.status=status;}}
 export async function api(path,options={}){
- let response;try{response=await fetch('/api'+path,{...options,credentials:'same-origin',headers:{...(options.body?{'Content-Type':'application/json','X-CSRF-Token':csrfToken}:{}),...options.headers},signal:AbortSignal.timeout(25000)});}catch{throw new ApiError('Cannot reach the shop server. Your offline bills are safe.',0);}
+ const {timeoutMs=25000,...requestOptions}=options;
+ let response;try{response=await fetch('/api'+path,{...requestOptions,credentials:'same-origin',headers:{...(requestOptions.body?{'Content-Type':'application/json','X-CSRF-Token':csrfToken}:{}),...requestOptions.headers},signal:requestOptions.signal??AbortSignal.timeout(timeoutMs)});}catch{throw new ApiError('Cannot reach the shop server. Your offline bills are safe.',0);}
  if(!response.ok){let data;try{data=await response.json();}catch{data={};}throw new ApiError(data.error||'Request failed. Please try again.',response.status);}
  if(!response.headers.get('content-type')?.includes('json'))return response.blob();
  const data=await response.json();if(data.csrfToken)csrfToken=data.csrfToken;if(typeof data.demoMode==='boolean')isDemo=data.demoMode;return data;
